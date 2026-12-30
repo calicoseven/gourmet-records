@@ -131,7 +131,7 @@
 
 // Merch: color, side and size
 (function () {
-  var SELL = false;
+  var SELL = true;
   document.querySelectorAll('[data-guide]').forEach(function (b) { b.addEventListener('click', function () { document.getElementById('guide-' + b.getAttribute('data-guide')).showModal(); }); });
   document.querySelectorAll('.sizes-pop').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
   document.querySelectorAll('[data-ware]').forEach(function (w) {
@@ -152,6 +152,12 @@
     f.addEventListener('pointerdown', function (e) { touch = e.pointerType !== 'mouse'; });
     f.addEventListener('click', function (e) { if (touch || e.detail === 0) turn(!f.classList.contains('over')); });
     all('[data-size]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); size = b.getAttribute('data-size'); label.textContent = SELL ? 'Buy' : 'Coming soon'; cost(i); note.textContent = ''; }); });
-    w.querySelector('.buy').addEventListener('click', function () { note.textContent = SELL && !size ? 'Please choose a size first.' : 'Not on sale yet. Please check back soon.'; });
+    w.querySelector('.buy').addEventListener('click', function () {
+      if (!SELL) { note.textContent = 'Not on sale yet. Please check back soon.'; return; }
+      if (!size) { note.textContent = 'Please choose a size first.'; return; }
+      var on = function (k) { return Math.max(0, all('[' + k + ']').findIndex(function (b) { return b.getAttribute('aria-pressed') === 'true'; })); };
+      var id = w.getAttribute('data-ids').split('|')[on('data-color')].split(' ')[on('data-size')];
+      location.href = 'https://gourmet-records-shop.fourthwall.com/cart/checkout?products=' + id + ':1&currency=USD';
+    });
   });
 })();
