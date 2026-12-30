@@ -170,6 +170,7 @@ span.tab.only{background:none;border:1px solid transparent;border-image:url(imag
 /* one piece on its own page: a smaller header, so the picture comes first */
 @media (min-width:861px){body:has(.piece) header>a{max-width:540px!important}body:has(.piece) nav.wide{max-width:860px!important;padding-top:14px!important}body:has(.piece) nav.wide .stand>img:first-child{display:none!important}}
 .piece{max-width:1130px;box-sizing:border-box;margin:0 auto;padding:clamp(26px,3vw,44px) clamp(20px,4vw,48px) 44px;display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:clamp(34px,5vw,80px);align-items:start;font-family:'Goudy Bookletter 1911',serif}
+.ship{margin:0;font:400 19px/1.45 'Goudy Bookletter 1911',serif;text-wrap:pretty}.wares>.ship{grid-column:1/-1;margin-top:clamp(0px,3.6vw,44px);text-align:center;text-wrap:balance}.piece .ship{margin:10px 0 2px;font-size:20px;line-height:1.4}
 .piece .info{display:block;padding-top:clamp(0px,5vw,72px)}.piece h1{margin:0;font-weight:400;font-size:44px;line-height:1.1}.piece .say,.piece .pick{width:100%}.piece .say{padding-left:0;margin-top:14px}.piece .facts,.piece .guide{font-size:20px}.piece .pick{margin-top:16px}
 .look{display:block;position:relative;width:100%;padding:0;border:0;background:none!important;cursor:zoom-in;-webkit-tap-highlight-color:transparent}.look>img{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 3px rgba(24,30,14,.3)) drop-shadow(0 16px 20px rgba(24,30,14,.3))}
 .glass{position:absolute;right:0;bottom:-44px;transition:transform .2s}.look:hover .glass{transform:scale(1.15)}
