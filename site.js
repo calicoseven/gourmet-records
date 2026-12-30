@@ -191,7 +191,7 @@
     });
     var sx = null, sy = 0;
     paper.addEventListener('touchstart', function (e) {
-      sx = e.touches.length === 1 && !e.target.closest('.xg') ? e.touches[0].clientX : null;
+      sx = e.touches.length === 1 && !e.target.closest('.xl') ? e.touches[0].clientX : null;
       sy = e.touches[0].clientY;
     }, { passive: true });
     paper.addEventListener('touchend', function (e) {
@@ -270,96 +270,168 @@
     // Crossword
     var xw = $('[data-xword]', paper);
     if (xw) {
-      var cells = $$('input', xw), map = {}, dir = 0, cur = null, grid = $('.xg', xw), say = $('.xs', xw), now = $('.now p', xw);
+      var cells = $$('input', xw), map = {}, dir = 0, cur = null, solved = false, grid = $('.xg', xw), say = $('.xs', xw), bar = $('.now', xw), q = $('.q', bar), row = $('.xb', xw);
       var clues = $$('[data-word]', xw), KEY = 'gourmet-crossword-1';
-      cells.forEach(function (c) { map[c.dataset.x + ',' + c.dataset.y] = c; c.ans = atob(c.dataset.a).charAt(0); });
+      cells.forEach(function (c) { map[c.dataset.x + ',' + c.dataset.y] = c; c.ans = atob(c.dataset.a).charAt(0); c.last = ''; });
       var near = function (c, d, s) { return map[(+c.dataset.x + (d ? 0 : s)) + ',' + (+c.dataset.y + (d ? s : 0))]; };
       var word = function (c, d) { var a = c, o = []; while (near(a, d, -1)) a = near(a, d, -1); while (a) { o.push(a); a = near(a, d, 1); } return o; };
       var numb = function (c) { return c.parentNode.textContent.trim(); };
-      var clue = function (c) { var k = numb(word(c, dir)[0]) + ',' + dir; return clues.filter(function (b) { return b.getAttribute('data-word') === k; })[0]; };
+      var starts = function (n, d) { return clues.filter(function (b) { return b.getAttribute('data-word') === n + ',' + d; })[0]; };
+      var clue = function (c, d) { return starts(numb(word(c, d)[0]), d); };
       var words = clues.map(function (b) {
         var p = b.getAttribute('data-word').split(',');
         return { b: b, d: +p[1], w: word(cells.filter(function (i) { return numb(i) === p[0]; })[0], +p[1]) };
       });
+      var full = function (w) { return w.every(function (c) { return c.value; }); };
+      var blank = function (w) { return w.filter(function (c) { return !c.value; })[0]; };
+      // A remark such as "One letter is off." It stands under the puzzle, and in the clue bar on phones
+      var tell = function (s) { say.textContent = s; $('.m', q).textContent = s; q.classList.toggle('say', !!s); };
+      // The chosen box, its word, the clue bar and the clue list always change together
       var light = function (c) {
         cur = c;
-        var w = word(c, dir), b = clue(c);
-        cells.forEach(function (i) { i.classList.toggle('in', w.indexOf(i) > -1); });
-        clues.forEach(function (i) { i.classList.toggle('on', i === b); });
-        now.firstChild.textContent = $('b', b).textContent + (dir ? ' Down' : ' Across');
-        now.lastChild.textContent = $('span', b).textContent;
+        var w = word(c, dir), b = clue(c, dir), o = clue(c, 1 - dir), put = function (el, k, d) {
+          $('b', el).textContent = $('b', k).textContent + (d ? ' Down' : ' Across');
+          $$('span', el).pop().textContent = $('span', k).textContent;
+        };
+        cells.forEach(function (i) { i.classList.toggle('in', w.indexOf(i) > -1); i.classList.toggle('cur', i === c); });
+        clues.forEach(function (i) { i.classList.toggle('on', i === b); i.classList.toggle('xr', i === o); });
+        put($('.a', q), b, dir); put($('.z', q), o, 1 - dir);
+        q.title = 'Switch to ' + (dir ? 'Across' : 'Down');
       };
+      // Keep the clue bar and the chosen box on the screen, also above a phone's keyboard
+      var see = function () {
+        if (!cur) return;
+        var v = window.visualViewport, end = v ? v.offsetTop + v.height : window.innerHeight, b = bar.getBoundingClientRect(), r = cur.getBoundingClientRect(), by = 0;
+        var stuck = window.getComputedStyle(bar).position === 'sticky', home = grid.getBoundingClientRect().top - b.height - 12;
+        if (r.bottom > end - 8) by = r.bottom - end + 24;
+        if (stuck ? r.top < b.height + 4 : home < 0) by = stuck ? r.top - b.height - 24 : home - 12;
+        if (!stuck && by > 0) by = Math.min(by, Math.max(0, home - 12));
+        if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: calm ? 'instant' : 'smooth' });
+      };
+      var go = function (c) { if (document.activeElement !== c) c.focus({ preventScroll: true }); light(c); see(); };
       var keep = function () { try { localStorage.setItem(KEY, cells.map(function (c) { return c.value || '.'; }).join('')); } catch (e) {} };
       var done = function (quiet) {
-        words.forEach(function (o) { o.b.classList.toggle('ok', o.w.every(function (c) { return c.value; })); });
-        var ok = cells.every(function (c) { return c.value === c.ans; });
-        grid.classList.toggle('done', ok);
-        if (ok) say.textContent = 'Solved. Compliments to the chef.';
-        else if (!quiet && cells.every(function (c) { return c.value; })) say.textContent = 'So close. Something in there isn’t right.';
+        words.forEach(function (o) { o.b.classList.toggle('ok', full(o.w)); });
+        solved = cells.every(function (c) { return c.value === c.ans; });
+        grid.classList.toggle('done', solved && !quiet);
+        row.classList.toggle('end', solved);
+        cells.forEach(function (c) { c.readOnly = solved; });
+        if (solved) { tell('Solved. Compliments to the chef.'); if (!quiet) document.activeElement.blur(); }
+        else if (!quiet && full(cells)) tell('So close. Something in there isn’t right.');
         if (!quiet) keep();
-        return ok;
+        return solved;
       };
-      // on to the next empty square of this word, or to the next clue that still has one
+      // on to the next clue, or to the next one that still has an empty box
       var step = function (s, empty) {
-        var i = cur ? clues.indexOf(clue(cur)) : s > 0 ? -1 : 0, n = 0, o;
-        do { i = (i + s + words.length) % words.length; o = words[i]; n++; } while (empty && n < words.length && o.w.every(function (c) { return c.value; }));
+        var i = clues.indexOf(clue(cur, dir)), n = 0, o;
+        do { i = (i + s + words.length) % words.length; o = words[i]; n++; } while (empty && n < words.length && full(o.w));
         dir = o.d;
-        var t = o.w.filter(function (c) { return !c.value; })[0] || o.w[0];
-        t.focus({ preventScroll: true }); light(t);
+        tell('');
+        go(blank(o.w) || o.w[0]);
+      };
+      var flip = function () { dir = 1 - dir; tell(''); go(cur); };
+      // Write one letter and move on: to the next empty box of the word, else back to one left open, else to the next clue
+      var write = function (c, l) {
+        var old = c.last, w = word(c, dir), i = w.indexOf(c);
+        c.value = c.last = l;
+        c.classList.remove('no');
+        tell('');
+        if (done()) return;
+        var t = old ? w[i + 1] : blank(w.slice(i + 1)) || blank(w);
+        if (t) go(t); else if (full(w) && !full(cells)) step(1, true);
+      };
+      // Delete the letter in the box, or step back and delete the one before
+      var erase = function (c, back) {
+        if (solved) return;
+        if (!c.value && back) c = near(c, dir, -1) || c;
+        c.value = c.last = '';
+        c.classList.remove('no');
+        tell('');
+        go(c); done();
       };
       cells.forEach(function (c) {
-        c.addEventListener('focus', function () { light(c); });
-        c.addEventListener('mousedown', function (e) { if (document.activeElement === c) { e.preventDefault(); dir = 1 - dir; light(c); } });
-        c.addEventListener('input', function (e) {
-          var v = c.value.replace(/[^a-z]/gi, ''), old = c.last || '';
-          if (v.length > 1 && old) v = v.charAt(0).toUpperCase() === old ? v.slice(1) : v;
-          c.value = c.last = v.charAt(0).toUpperCase();
-          c.classList.remove('no');
-          say.textContent = '';
-          if (done() || !c.value) return;
-          var w = word(c, dir), i = w.indexOf(c), t = w.slice(i + 1).filter(function (x) { return !x.value; })[0] || (old ? w[i + 1] : null);
-          if (t) t.focus({ preventScroll: true }); else if (w.every(function (x) { return x.value; })) step(1, true);
+        c.addEventListener('focus', function () { if (cur !== c) tell(''); light(c); setTimeout(function () { try { c.setSelectionRange(9, 9); } catch (e) {} }, 0); });
+        c.addEventListener('mousedown', function (e) {
+          if (e.button) return;
+          if (document.activeElement === c) { e.preventDefault(); flip(); return; }
+          // a box whose number belongs to one word only shows that word
+          var n = numb(c), a = n && starts(n, 0), d = n && starts(n, 1);
+          if (!a !== !d) dir = d ? 1 : 0;
+          setTimeout(see, 0);
+        });
+        c.addEventListener('beforeinput', function (e) {
+          if (/^delete/.test(e.inputType)) { e.preventDefault(); erase(c, e.inputType === 'deleteContentBackward'); }
+        });
+        c.addEventListener('input', function () {
+          var v = c.value.toUpperCase().replace(/[^A-Z]/g, ''), old = c.last;
+          if (!c.value) { if (old) erase(c); return; }
+          if (old && v.indexOf(old) > -1) v = v.replace(old, '') || (c.value.replace(/\s/g, '').length > 1 && v.length > 1 ? old : '');
+          c.value = old;
+          v.split('').forEach(function (l) { if (!solved) write(cur, l); });   // a phone may hand over a whole word at once
         });
         c.addEventListener('keydown', function (e) {
-          var k = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 1], ArrowUp: [1, -1] }[e.key], t;
+          var k = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 1], ArrowUp: [1, -1] }[e.key], x, y;
           if (e.metaKey || e.ctrlKey || e.altKey) return;
           if (k) {
             e.preventDefault();
-            if (dir !== k[0]) { dir = k[0]; light(c); return; }
-            t = c; do { t = map[(+t.dataset.x + (k[0] ? 0 : k[1])) + ',' + (+t.dataset.y + (k[0] ? k[1] : 0))] || (function (x, y) { while (x >= 0 && y >= 0 && x < 15 && y < 15) { x += k[0] ? 0 : k[1]; y += k[0] ? k[1] : 0; if (map[x + ',' + y]) return map[x + ',' + y]; } })(+t.dataset.x, +t.dataset.y); } while (0);
-            if (t) t.focus({ preventScroll: true });
-          } else if (e.key === 'Backspace' && !c.value) { t = near(c, dir, -1); if (t) { e.preventDefault(); t.value = t.last = ''; t.focus({ preventScroll: true }); done(); } }
+            if (dir !== k[0]) { flip(); return; }
+            x = +c.dataset.x; y = +c.dataset.y;
+            do { if (k[0]) y += k[1]; else x += k[1]; } while (x >= 0 && y >= 0 && x < 15 && y < 15 && !map[x + ',' + y]);
+            if (map[x + ',' + y]) go(map[x + ',' + y]);
+          } else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); erase(c, e.key === 'Backspace'); }
           else if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
-          else if (e.key === ' ') { e.preventDefault(); dir = 1 - dir; light(c); }
+          else if (e.key === 'Tab') {
+            var i = clues.indexOf(clue(c, dir)) + (e.shiftKey ? -1 : 1);
+            if (words[i]) { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+          } else if (e.key === ' ') { e.preventDefault(); flip(); }
+          else if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); if (!solved) write(c, e.key.toUpperCase()); }
+          else if (e.key.length === 1) e.preventDefault();
         });
       });
       clues.forEach(function (b, i) { b.addEventListener('click', function () {
-        var o = words[i]; dir = o.d; var t = o.w.filter(function (c) { return !c.value; })[0] || o.w[0]; t.focus({ preventScroll: window.innerWidth > 640 }); light(t);
+        var o = words[i];
+        dir = o.d; tell('');
+        go(blank(o.w) || o.w[0]);
       }); });
-      $$('[data-step]', xw).forEach(function (b) {
-        b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-        b.addEventListener('click', function () { step(+b.getAttribute('data-step')); });
+      // the bar, the buttons and the black squares leave the chosen box as it is, so typing can go on
+      [bar, row, grid].forEach(function (el) { el.addEventListener('mousedown', function (e) { if (!e.target.closest('input')) e.preventDefault(); }); });
+      $$('[data-step]', bar).forEach(function (b) { b.addEventListener('click', function () { step(+b.getAttribute('data-step')); }); });
+      q.addEventListener('click', flip);
+      // a sideways swipe on the bar goes to the next or the previous clue
+      var bx = null;
+      bar.addEventListener('touchstart', function (e) { bx = e.touches[0].clientX; }, { passive: true });
+      bar.addEventListener('touchend', function (e) {
+        var dx = e.changedTouches[0].clientX - bx;
+        if (bx !== null && Math.abs(dx) > 40) { e.preventDefault(); step(dx < 0 ? 1 : -1); }
+        bx = null;
       });
       $('[data-check]', xw).addEventListener('click', function () {
-        if (done()) return;
         var bad = 0, left = 0;
         cells.forEach(function (c) { var no = c.value && c.value !== c.ans; c.classList.toggle('no', !!no); if (no) bad++; if (!c.value) left++; });
-        say.textContent = bad ? (bad === 1 ? 'One letter is off.' : bad + ' letters are off.') : left === cells.length ? 'Fill in a few letters first.' : 'All good so far.';
+        tell(bad ? (bad === 1 ? 'One letter is off.' : bad + ' letters are off.') : left === cells.length ? 'Fill in a few letters first.' : 'All good so far.');
       });
       $('[data-hint]', xw).addEventListener('click', function () {
-        if (!cur) { say.textContent = 'Pick a square first.'; return; }
         word(cur, dir).forEach(function (c) { c.value = c.last = c.ans; c.classList.remove('no'); });
-        say.textContent = '';
+        tell('');
         done();
       });
-      $('[data-clear]', xw).addEventListener('click', function () {
+      var ask = function (on) { row.classList.toggle('ask', on); };
+      $('[data-clear]', xw).addEventListener('click', function () { if (cells.some(function (c) { return c.value; })) ask(true); });
+      $('[data-stay]', xw).addEventListener('click', function () { ask(false); });
+      $('[data-wipe]', xw).addEventListener('click', function () {
         cells.forEach(function (c) { c.value = c.last = ''; c.classList.remove('no'); });
-        say.textContent = '';
-        done();
+        ask(false); tell(''); done();
+        dir = 0; light(cells[0]);
+        if (document.activeElement.closest('.xg')) go(cells[0]);
       });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (document.activeElement.closest('.xg')) see(); });
       try { var was = localStorage.getItem(KEY); if (was && was.length === cells.length) { cells.forEach(function (c, i) { if (was[i] !== '.') c.value = c.last = was[i]; }); done(true); } } catch (e) {}
+      // ready to play: the first clue that is still open is chosen before anyone presses a box
+      var first = words.filter(function (o) { return !full(o.w); })[0] || words[0];
+      dir = first.d; light(blank(first.w) || first.w[0]);
     }
   }
+
 
   // More ways to listen
   var more = $('#more');
