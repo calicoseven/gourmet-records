@@ -67,7 +67,7 @@
       copy.removeAttribute('id'); $$('[id]', copy).forEach(function (x) { x.removeAttribute('id'); });
       copy.classList.remove('gone', 'off', 'half');
       copy.style.cssText = 'position:absolute;width:' + W + 'px;height:' + src.offsetHeight + 'px;top:' + (shift - top) + 'px';
-      var paperBack = getComputedStyle(src).backgroundImage, lean = [], S = [], k;
+      var paperBack = getComputedStyle(src, '::before').backgroundImage, lean = [], S = [], k;
       for (k = 0; k <= N; k++) { var u = k / N; lean.push(k === N ? 0 : 0.17 * u * (1 - u * u * u * u)); }
       var X = function (k, y) { return Math.max(0, Math.min(F, F * k / N - (y - eye) * Math.tan(lean[k]))); };
       for (k = 0; k < N; k++) {
@@ -350,13 +350,14 @@
         go(c); done();
       };
       cells.forEach(function (c) {
-        c.addEventListener('focus', function () { if (cur !== c) tell(''); light(c); setTimeout(function () { try { c.setSelectionRange(9, 9); } catch (e) {} }, 0); });
+        c.addEventListener('focus', function () { if (cur !== c) { tell(''); light(c); } if (c.value) setTimeout(function () { try { c.setSelectionRange(9, 9); } catch (e) {} }, 0); });
         c.addEventListener('mousedown', function (e) {
           if (e.button) return;
           if (document.activeElement === c) { e.preventDefault(); flip(); return; }
           // a box whose number belongs to one word only shows that word
           var n = numb(c), a = n && starts(n, 0), d = n && starts(n, 1);
           if (!a !== !d) dir = d ? 1 : 0;
+          tell(''); light(c);
           setTimeout(see, 0);
         });
         c.addEventListener('beforeinput', function (e) {
