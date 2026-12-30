@@ -134,6 +134,42 @@
   var SELL = true;
   document.querySelectorAll('[data-guide]').forEach(function (b) { b.addEventListener('click', function () { document.getElementById('guide-' + b.getAttribute('data-guide')).showModal(); }); });
   document.querySelectorAll('.sizes-pop').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
+  // The bag: kept in this browser tab only. Names, prices and ids are always read from the page.
+  var opener = document.querySelector('.bag-open'), pop = document.querySelector('.bag-pop'), bag = [], MOST = 10;
+  function ware(n) { return Array.prototype.find.call(document.querySelectorAll('[data-ware]'), function (w) { return w.getAttribute('data-ware') === n; }); }
+  function id(x) { return ((ware(x.n).getAttribute('data-ids').split('|')[x.c] || '').split(' '))[x.z]; }
+  try { bag = JSON.parse(sessionStorage.getItem('bag') || '[]').filter(function (x) { return ware(x.n) && id(x) && x.q > 0 && x.q <= MOST; }); } catch (e) { bag = []; }
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+  function draw() {
+    if (!opener) return;
+    try { sessionStorage.setItem('bag', JSON.stringify(bag)); } catch (e) {}
+    var n = 0, sum = 0, ul = pop.querySelector('ul'); ul.textContent = '';
+    bag.forEach(function (x) {
+      var w = ware(x.n), c = w.querySelectorAll('[data-color]')[x.c] || w.querySelector('.only'), z = w.querySelectorAll('[data-size]')[x.z].textContent;
+      var cost = +w.querySelector('[data-price]').getAttribute('data-price') + (x.z === 3 ? 2 : 0), what = x.n + ', ' + c.textContent + ', ' + z;
+      n += x.q; sum += cost * x.q;
+      var li = el('li'), im = el('img'), q = el('div', '', 'qty'), less = el('button', '−'), more = el('button', '+');
+      im.src = w.querySelectorAll('.front img')[x.c].src; im.alt = '';
+      less.type = more.type = 'button'; less.setAttribute('aria-label', 'One less: ' + what); more.setAttribute('aria-label', 'One more: ' + what); more.disabled = x.q >= MOST;
+      function step(by) { x.q += by; if (x.q < 1) bag.splice(bag.indexOf(x), 1); var at = bag.indexOf(x); draw(); if (!bag.length) { pop.close(); return; } var b = pop.querySelectorAll('li')[Math.max(0, at)].querySelectorAll('.qty button')[by > 0 ? 1 : 0]; if (!b.disabled) b.focus(); }
+      less.addEventListener('click', function () { step(-1); }); more.addEventListener('click', function () { step(1); });
+      var small = el('small', c.textContent + ', ' + z); small.append(el('span', ', '), el('i', '$' + cost)); q.append(less, el('span', String(x.q)), more); li.append(im, el('b', x.n), q, small); ul.append(li);
+    });
+    opener.hidden = !n; opener.querySelector('span').textContent = n; opener.setAttribute('aria-label', 'Open your bag, ' + n + (n === 1 ? ' piece' : ' pieces'));
+    pop.querySelector('[data-sum]').textContent = '$' + sum;
+  }
+  function add(n, c, z) {
+    var x = bag.find(function (y) { return y.n === n && y.c === c && y.z === z; });
+    if (x) x.q = Math.min(MOST, x.q + 1); else bag.push({ n: n, c: c, z: z, q: 1 });
+    draw(); pop.showModal(); pop.querySelector('[data-pay]').focus({ preventScroll: true });
+  }
+  if (opener) {
+    opener.addEventListener('click', function () { pop.showModal(); });
+    pop.querySelector('[data-pay]').addEventListener('click', function () {
+      location.href = 'https://gourmet-records-shop.fourthwall.com/cart/checkout?products=' + bag.map(function (x) { return id(x) + ':' + x.q; }).join(',') + '&currency=USD';
+    });
+    draw();
+  }
   document.querySelectorAll('[data-ware]').forEach(function (w) {
     var all = function (s) { return Array.prototype.slice.call(w.querySelectorAll(s)); };
     var size = '', label = w.querySelector('[data-buy]'), note = w.querySelector('.note');
@@ -151,13 +187,12 @@
     f.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') turn(false); });
     f.addEventListener('pointerdown', function (e) { touch = e.pointerType !== 'mouse'; });
     f.addEventListener('click', function (e) { if (touch || e.detail === 0) turn(!f.classList.contains('over')); });
-    all('[data-size]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); size = b.getAttribute('data-size'); label.textContent = SELL ? 'Buy' : 'Coming soon'; cost(i); note.textContent = ''; }); });
+    all('[data-size]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); size = b.getAttribute('data-size'); label.textContent = SELL ? 'Add to bag' : 'Coming soon'; cost(i); note.textContent = ''; }); });
     w.querySelector('.buy').addEventListener('click', function () {
       if (!SELL) { note.textContent = 'Not on sale yet. Please check back soon.'; return; }
       if (!size) { note.textContent = 'Please choose a size first.'; return; }
       var on = function (k) { return Math.max(0, all('[' + k + ']').findIndex(function (b) { return b.getAttribute('aria-pressed') === 'true'; })); };
-      var id = w.getAttribute('data-ids').split('|')[on('data-color')].split(' ')[on('data-size')];
-      location.href = 'https://gourmet-records-shop.fourthwall.com/cart/checkout?products=' + id + ':1&currency=USD';
+      add(w.getAttribute('data-ware'), on('data-color'), on('data-size'));
     });
   });
 })();
