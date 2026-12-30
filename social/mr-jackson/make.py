@@ -16,7 +16,7 @@ art=Image.new('RGB',(1300,1300))
 art.paste(o('xznfl9').crop((0,0,1300,667)),(0,0)); b=o('56xh7e').crop((0,0,1300,667))
 d=np.repeat(np.clip(np.arange(667)/30,0,1)[:,None],1300,1); art.paste(b,(0,633),Image.fromarray((d*255).astype('uint8')))
 icon=art.crop((101,53,1179,1131)).resize((1080,1080),Image.LANCZOS); icon.save('/tmp/w/Icon.png')
-x=ph.crop((0,60,2055,745)).resize((1500,500),Image.LANCZOS); x.save('/tmp/w/Banner-X.png')
+ph.crop((70,0,1982,765)).resize((1500,600),Image.LANCZOS).save('/tmp/w/Banner-X.png')  # X crops headers at 2.5:1
 p=ph.resize((2560,953),Image.LANCZOS)
 yt=np.asarray(p).astype(float); top,bot=138,1440-138-953
 full=np.pad(yt,((top,bot),(0,0),(0,0)),mode='reflect')
