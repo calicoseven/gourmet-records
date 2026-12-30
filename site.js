@@ -128,3 +128,30 @@
     });
   }
 })();
+
+// Merch: color, side and size
+(function () {
+  var SELL = false;
+  document.querySelectorAll('[data-guide]').forEach(function (b) { b.addEventListener('click', function () { document.getElementById('guide-' + b.getAttribute('data-guide')).showModal(); }); });
+  document.querySelectorAll('.sizes-pop').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
+  document.querySelectorAll('[data-ware]').forEach(function (w) {
+    var all = function (s) { return Array.prototype.slice.call(w.querySelectorAll(s)); };
+    var size = '', label = w.querySelector('[data-buy]'), note = w.querySelector('.note');
+    // XXL costs two dollars more
+    var price = w.querySelector('[data-price]');
+    function cost(n) { price.textContent = '$' + (+price.getAttribute('data-price') + (n === 3 ? 2 : 0)); }
+    function press(list, b) { list.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }
+    function show(key, n) { all('img[data-' + key + ']').forEach(function (i) { i.hidden = i.getAttribute('data-' + key) !== n; }); }
+    all('[data-color]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); show('c', b.getAttribute('data-color'));
+      note.textContent = ''; }); });
+    // Hover shows the back with a mouse; a tap or the keyboard turns it over and back again
+    var f = w.querySelector('.flip'), touch = false;
+    function turn(on) { f.classList.toggle('over', on); f.setAttribute('aria-pressed', String(on)); }
+    f.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') turn(true); });
+    f.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') turn(false); });
+    f.addEventListener('pointerdown', function (e) { touch = e.pointerType !== 'mouse'; });
+    f.addEventListener('click', function (e) { if (touch || e.detail === 0) turn(!f.classList.contains('over')); });
+    all('[data-size]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); size = b.getAttribute('data-size'); label.textContent = SELL ? 'Buy' : 'Coming soon'; cost(i); note.textContent = ''; }); });
+    w.querySelector('.buy').addEventListener('click', function () { note.textContent = SELL && !size ? 'Please choose a size first.' : 'Not on sale yet. Please check back soon.'; });
+  });
+})();

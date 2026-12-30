@@ -99,3 +99,30 @@ body>div{min-height:100vh;min-height:100dvh;box-sizing:border-box}
 #more::backdrop{background:rgba(40,48,26,.62)}#more .pop{width:100%!important}
 .vframe{pointer-events:none}.player{width:100%;aspect-ratio:16/9;height:auto;border:0;display:block;background:#1d1712}
 button[disabled]{opacity:.6;cursor:default}#form-note:empty{display:none}#form-thanks:focus{outline:none}
+
+/* merch */
+.wares{max-width:1200px;box-sizing:border-box;margin:0 auto;padding:clamp(34px,4vw,54px) clamp(20px,4vw,56px) 44px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:clamp(32px,6vw,84px)}
+.ware{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;font-family:'Goudy Bookletter 1911',serif}.info{display:contents}
+.flip{display:block;position:relative;align-self:end;width:100%;padding:0;border:0;color:inherit;cursor:pointer;perspective:1400px;-webkit-tap-highlight-color:transparent}
+.spin{display:block;position:relative;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .65s cubic-bezier(.35,.1,.2,1)}
+.flip.over .spin{transform:rotateY(180deg)}
+.front,.back{display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}.back{position:absolute;inset:0;transform:rotateY(180deg)}
+.flat{width:100%;height:auto;display:block;filter:drop-shadow(0 2px 2px rgba(24,30,14,.3)) drop-shadow(0 12px 14px rgba(24,30,14,.3))}
+.arrow{display:none;position:absolute;right:0;bottom:-50px;transition:transform .4s}.over .arrow{transform:scaleX(-1)}@media (hover:none){.arrow{display:block}}
+.info h2,.say,.pick{width:min(100%,286px);justify-self:center}
+.info h2{margin:22px 0 0;font-weight:400;font-size:29px;line-height:1.2;text-align:center}.facts{margin:0;font-size:18px;line-height:1.4}.say{margin-top:12px;box-sizing:border-box;padding-left:4px}
+.flip,.flip:hover,.flip:focus,.flip:active{background:none!important}
+.pick{display:grid;gap:10px;margin-top:14px;align-content:start}.opts{display:flex;gap:7px}
+.opts .tab{flex:1 1 0;min-width:0;min-height:44px;padding:0 4px 4px;border:0;color:#1d1712;font:400 18px/1.2 'Goudy Bookletter 1911',serif;cursor:pointer;transition:transform .2s}
+.opts .tab:hover{transform:translateY(-2px)}
+.buy{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;padding:0 20px 6px;border:0;background:url(images/button-1.webp?v=12926444) center/100% 100% no-repeat;color:#1d1712;font:400 21px/1.2 'Goudy Bookletter 1911',serif;cursor:pointer;text-align:left}
+.note{margin:0;font-size:18px;line-height:1.4}.note:empty{display:none}
+.guide{margin:0;padding:7px 0;min-height:44px;border:0;background:none;color:#1d1712;font:400 18px/1.4 'Goudy Bookletter 1911',serif;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;cursor:pointer}.guide:hover{text-decoration-thickness:3px}
+.sizes-pop{width:min(520px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:0;background:none;overflow:auto;color:#1d1712}.sizes-pop::backdrop{background:rgba(40,48,26,.62)}
+.card{box-sizing:border-box;padding:30px clamp(20px,5vw,36px) 32px;border:1px solid transparent;border-image:url(images/list.webp?v=2caf5d99) 76 fill/38px stretch;font-family:'Goudy Bookletter 1911',serif;font-size:21px;line-height:1.35}
+.card h2{margin:0 0 16px;font-weight:400;font-size:34px;line-height:1.15;text-align:center}.card table{width:100%;border-collapse:collapse;text-align:center}.card th{font-weight:400}.card thead th{padding:0 4px 8px;font-size:19px;line-height:1.2;vertical-align:bottom}.card tbody tr{border-top:1.5px solid rgba(29,23,18,.45)}.card tbody th,.card tbody td{padding:9px 4px}
+.card p{margin:16px 0 18px;font-size:18px;line-height:1.4;text-align:center;text-wrap:balance}
+.card .slip{display:block;margin:0 auto;min-width:170px;min-height:54px;padding:0 26px 6px;border:0;background:url(images/button-2.webp?v=7192fefe) center/100% 100% no-repeat;color:#1d1712;font:400 22px/1.2 'Goudy Bookletter 1911',serif;cursor:pointer}
+span.tab.only{background:none;border:1px solid transparent;border-image:url(images/tab-1-on.webp?v=51b969d2) 34 fill/17px stretch;display:flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:default}span.tab.only:hover{transform:none}
+@media (max-width:860px){.wares{grid-template-columns:minmax(0,1fr);row-gap:54px;max-width:460px}.ware{grid-row:auto;grid-template-rows:none}.info h2,.say,.pick{width:min(100%,340px)}.info h2{font-size:31px}.facts,.guide{font-size:19px!important}.arrow{bottom:-52px}}
+@media (prefers-reduced-motion:reduce){.opts .tab,.spin,.arrow{transition:none}}
