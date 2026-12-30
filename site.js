@@ -35,6 +35,26 @@
     if (hover) box.addEventListener('mouseleave', function () { pick(0); });
   });
 
+  // Newspaper on Home: turn the page with an arrow or a click on the paper
+  var paper = $('#paper');
+  if (paper) {
+    document.documentElement.classList.add('js');
+    var pages = [$('#paper-sodapop'), $('#paper-gravity')];
+    var turn = function (n, focus) {
+      paper.classList.toggle('p2', n === 1);
+      pages.forEach(function (p, i) { p.inert = i !== n; });
+      if (focus) $('.top', pages[n]).focus({ preventScroll: true });
+      if (paper.getBoundingClientRect().top < 0) paper.scrollIntoView({ block: 'start' });
+    };
+    paper.addEventListener('click', function (e) {
+      var b = e.target.closest('button, a');
+      if (b && b.hasAttribute('data-read')) { $$('.lyr', paper).forEach(function (l) { l.classList.add('all'); }); return; }
+      if (b && b.hasAttribute('data-turn')) { turn(+b.getAttribute('data-turn'), true); return; }
+      if (b || String(window.getSelection())) return;
+      turn(paper.classList.contains('p2') ? 0 : 1);
+    });
+  }
+
   // More ways to listen
   var more = $('#more');
   if (more) {
