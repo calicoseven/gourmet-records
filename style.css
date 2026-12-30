@@ -37,7 +37,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #1d1712;outline-offset:4p
 .np p,.np h2,.np h3,.np figure{margin:0;font-weight:400}
 .flag{display:grid;grid-template-columns:15cqi 1fr 15cqi;align-items:center;gap:1cqi}
 .ear,.turn.top{box-sizing:border-box;min-height:6.4cqi;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1.5px solid #1d1712;padding:.5cqi .7cqi;text-align:center;font:400 1.42cqi/1.25 'STIX Two Text',serif}
-.name{display:grid;grid-template-columns:1fr 8.4cqi 1fr;align-items:end;gap:.5cqi .9cqi}.name img{width:100%;height:auto;display:block}.name .the{grid-column:1/-1;justify-self:center;width:15cqi;margin-bottom:-.6cqi}.name .ck{align-self:center}
+.name{display:grid;grid-template-columns:1fr 8.4cqi 1fr;align-items:end;gap:.5cqi .9cqi}.name img{width:100%;height:auto;display:block}.name .the{grid-column:1/-1;justify-self:center;width:15cqi;margin-bottom:-.3cqi}.name .ck{align-self:center}
 .turn{appearance:none;background:none;color:#1d1712;cursor:pointer;border:0;transition:background-color .18s,color .18s}.turn svg{display:block;flex:none}.turn.bk svg{transform:scaleX(-1)}
 .turn.top{position:relative;gap:.15cqi}.turn.top .k{font:400 1.3cqi/1.1 'League Gothic',sans-serif;letter-spacing:.08em;text-transform:uppercase}.turn.top .v{font:400 2.1cqi/1.05 'Gourmet Banner',serif}.turn.top svg{width:3cqi;height:auto}
 .turn:hover,.turn:focus-visible,.hear:hover,.hear:focus-visible,.rd:hover{background-color:#f3e2a0}
