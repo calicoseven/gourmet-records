@@ -35,24 +35,149 @@
     if (hover) box.addEventListener('mouseleave', function () { pick(0); });
   });
 
-  // Newspaper on Home: three pages. Turn them with the arrows, a click on the paper or a swipe.
+  // Newspaper on Home: four pages. Turn them at the sides, with the buttons at the foot, or with a swipe.
   var paper = $('#paper');
   if (paper) {
     document.documentElement.classList.add('js');
-    var pages = [$('#paper-sodapop'), $('#paper-gravity'), $('#paper-cross'), $('#paper-back')], at = 0, settle;
+    document.documentElement.style.overflowAnchor = 'none';   // pages differ in height on phones, so the browser must not move the view after a turn
+    var pages = [$('#paper-sodapop'), $('#paper-gravity'), $('#paper-cross'), $('#paper-back')], at = 0;
     var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var rest = function () { pages.forEach(function (p, i) { p.classList.toggle('off', i !== at); }); };
+    // The sides of the paper turn it; everything between is for reading and for links
+    var back = $('.edge.bk', paper), fwd = $('.edge.fwd', paper), NAMES = ['One', 'Two', 'Three', 'Four'];
+    var sides = function () {
+      [[back, at - 1], [fwd, at + 1]].forEach(function (e) { e[0].hidden = !pages[e[1]]; if (pages[e[1]]) $('b', e[0]).textContent = 'Page ' + NAMES[e[1]]; });
+    };
+    var rest = function () { sides(); pages.forEach(function (p, i) { p.classList.toggle('off', i !== at); }); };
+    // One sheet of paper, cut into narrow strips that bend one after another: the outer, lower corner lifts first and
+    // the rest of the page follows it over. Each strip is lit by its own angle, and the sheet throws a shadow on the page below.
+    var sheet = null;
+    var bend = function (src, shift, back, room, done) {
+      var el = function (c, to) { var d = document.createElement('div'); d.className = c; to.appendChild(d); return d; };
+      var pr = paper.getBoundingClientRect(), W = src.offsetWidth, vh = window.innerHeight, small = window.innerWidth <= 640;
+      var N = small ? 9 : 15, F = W * 0.9885, DEEP = small ? 1500 : 3000, TIME = small ? 1050 : 1300, LAG = 0.7;
+      var top = Math.max(shift, -pr.top - vh * 0.15), low = Math.min(shift + Math.min(src.offsetHeight, room), -pr.top + vh * 1.15), H = low - top;
+      var stage = el('leaf', paper), sTop = Math.min(top, -pr.top - 40), eye = vh / 2 - pr.top - top, mid = W / 2;
+      stage.setAttribute('aria-hidden', 'true'); stage.inert = true;
+      stage.style.cssText = 'left:' + -pr.left + 'px;width:' + document.documentElement.clientWidth + 'px;top:' + sTop + 'px;height:' + (low - sTop + 6) + 'px';
+      var place = 'left:' + pr.left + 'px;top:' + (top - sTop) + 'px;height:' + H + 'px;width:';
+      var floor = el('lf-floor', stage); floor.style.cssText = place + F + 'px';
+      var cast = el('lf-cast', floor), world = el('lf-world', stage); world.style.cssText = place + F + 'px';
+      var copy = src.cloneNode(true), typed = $$('input', src);
+      $$('input', copy).forEach(function (c, k) { c.setAttribute('value', typed[k].value); c.removeAttribute('data-a'); });
+      copy.removeAttribute('id'); $$('[id]', copy).forEach(function (x) { x.removeAttribute('id'); });
+      copy.classList.remove('gone', 'off', 'half');
+      copy.style.cssText = 'position:absolute;width:' + W + 'px;height:' + src.offsetHeight + 'px;top:' + (shift - top) + 'px';
+      var paperBack = getComputedStyle(src).backgroundImage, lean = [], S = [], k;
+      for (k = 0; k <= N; k++) { var u = k / N; lean.push(k === N ? 0 : 0.17 * u * (1 - u * u * u * u)); }
+      var X = function (k, y) { return Math.max(0, Math.min(F, F * k / N - (y - eye) * Math.tan(lean[k]))); };
+      for (k = 0; k < N; k++) {
+        var a = X(k, 0), b = X(k + 1, 0), c = X(k + 1, H), d = X(k, H), l = Math.floor(Math.min(a, d)), w = Math.ceil(Math.max(b, c)) + 1 - l, o = k < N - 1 ? 0.8 : 0;
+        var cut = 'polygon(' + (a - l) + 'px 0,' + (b - l + o) + 'px 0,' + (c - l + o) + 'px 100%,' + (d - l) + 'px 100%)';
+        // no 3D nesting: every strip carries its whole position itself, and the outer strips always lie on top
+        var strip = el('lf-strip', world), f = el('lf-face', strip), g = el('lf-face', strip), h = el('lf-face', strip), hold = el('lf-cut', f), rear = el('lf-cut', g), dark = el('lf-cut', h), mine = copy.cloneNode(true);
+        strip.style.width = w + 'px'; strip.style.zIndex = k + 1;
+        hold.style.clipPath = dark.style.clipPath = cut; mine.style.left = -l + 'px'; hold.appendChild(mine);
+        rear.style.cssText = 'clip-path:' + cut + ';background:linear-gradient(rgba(232,222,196,.35),rgba(232,222,196,.35)),' + paperBack + ' ' + (-l) + 'px ' + (shift - top) + 'px/' + W + 'px ' + src.offsetHeight + 'px no-repeat';
+        // the shade runs from crease to crease, square to them
+        var tilt = (lean[k] + lean[k + 1]) / 2, cs = Math.cos(tilt), sn = Math.sin(tilt), long = w * cs + H * sn;
+        var along = function (x) { return ((x - l - w / 2) * cs + (eye - H / 2) * sn + long / 2).toFixed(1) + 'px'; };
+        S.push({ e: strip, l: l, F: f, G: g, s: dark, way: 'linear-gradient(' + (90 + tilt * 180 / Math.PI) + 'deg,', p0: along(F * k / N), p1: along(F * (k + 1) / N) });
+      }
+      var lens = new DOMMatrix().translate(mid, eye, 0).multiply(new DOMMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / DEEP, 0, 0, 0, 1])).translate(-mid, -eye, 0);
+      // which side of a strip faces the reader, perspective included
+      var facing = function (T, x, y) {
+        var p = [[x, y], [x + 1, y], [x, y + 1]].map(function (q) { var v = T.m14 * q[0] + T.m24 * q[1] + T.m44; return [(T.m11 * q[0] + T.m21 * q[1] + T.m41) / v, (T.m12 * q[0] + T.m22 * q[1] + T.m42) / v]; });
+        return (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]);
+      };
+      var draw = function (t) {
+        var M = new DOMMatrix(), was = 0, lit = [], up = [], far = 0, high = 0, k, q, th;
+        for (k = 0; k < N; k++) {
+          q = Math.max(0, Math.min(1, t * (1 + LAG) - LAG * (1 - (k + 0.5) / N)));
+          th = 90 - 90 * Math.cos(Math.PI * q);
+          var x = F * k / N, z = lean[k];
+          M = M.translate(x, eye, 0).rotateAxisAngle(-Math.sin(z), Math.cos(z), 0, was - th).translate(-x, -eye, 0);
+          was = th;
+          S[k].e.style.transform = lens.multiply(M).translate(S[k].l, 0, 0).toString();
+          var T = lens.multiply(M), ca = F * (k + 0.5) / N, det = facing(T, ca, eye), side = det >= 0 ? 1 : -1, light = side * (-0.34 * M.m31 - 0.3 * M.m32 + 0.89 * M.m33) / 0.89;
+          lit.push(Math.max(0, Math.min(0.46, 0.38 * (1 - light)))); up.push(side);
+          var ex = F * (k + 1) / N, px = M.m11 * ex + M.m21 * eye + M.m41, pz = M.m13 * ex + M.m23 * eye + M.m43;
+          far = Math.max(far, mid + (px - mid) * DEEP / (DEEP - pz)); high = Math.max(high, pz);
+        }
+        for (k = 0; k < N; k++) {
+          var L = k && up[k - 1] === up[k] ? (lit[k - 1] + lit[k]) / 2 : lit[k], R = k < N - 1 && up[k + 1] === up[k] ? (lit[k + 1] + lit[k]) / 2 : lit[k];
+          S[k].F.style.opacity = up[k] > 0 ? 1 : 0; S[k].G.style.opacity = up[k] > 0 ? 0 : 1;
+          S[k].s.style.background = S[k].way + 'rgba(52,34,12,' + L.toFixed(3) + ') ' + S[k].p0 + ',rgba(52,34,12,' + R.toFixed(3) + ') ' + S[k].p1 + ')';
+        }
+        cast.style.transform = 'translateX(' + (far - 24) + 'px) scaleX(' + (0.12 + 0.9 * high / F) + ')';
+        cast.style.opacity = Math.min(1, high / F * 9) * (1 - 0.45 * high / F) * Math.min(1, (1 - t) * 4);
+        stage.style.opacity = Math.min(1, (1 - t) * 6);
+      };
+      var ended = false, t0 = null, end = function () { if (ended) return; ended = true; clearTimeout(guard); stage.remove(); sheet = null; paper.classList.remove('turning'); done(); };
+      var guard = setTimeout(end, TIME + 1500);
+      sheet = end;
+      draw(back ? 1 : 0);
+      var frame = function (now) {
+        if (ended) return;
+        if (t0 === null) t0 = now;
+        var t = Math.min(1, (now - t0) / TIME);
+        if (t >= 1) return end();
+        draw(back ? 1 - t : t);
+        requestAnimationFrame(frame);
+      };
+      var wait = 4, ready = function () { if (wait--) requestAnimationFrame(ready); else requestAnimationFrame(frame); };   // a few frames to lay the ink down first
+      ready();
+    };
+    // After a turn the reader is in the same spot of the next page, as on real paper. Then the view glides up to its top.
+    var stopGlide = null, relax = function () { paper.style.height = ''; pages.forEach(function (p) { p.style.clipPath = ''; }); };
+    var glide = function () {
+      var from = window.scrollY, to = Math.max(0, Math.round(paper.getBoundingClientRect().top + from - (window.innerWidth <= 640 ? 8 : 24)));
+      if (to >= from - 2) { relax(); return; }
+      var t0 = null, over = false, TIME = Math.min(1100, 520 + (from - to) * 0.35), by = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+      stopGlide = function () { if (over) return; over = true; stopGlide = null; by.forEach(function (e) { window.removeEventListener(e, stop); }); relax(); };
+      var stop = stopGlide;
+      by.forEach(function (e) { window.addEventListener(e, stop, { passive: true }); });
+      var step = function (now) {
+        if (over) return;
+        if (t0 === null) t0 = now;
+        var t = Math.min(1, (now - t0) / TIME);
+        window.scrollTo({ top: from + (to - from) * (0.5 - Math.cos(Math.PI * t) / 2), behavior: 'instant' });
+        if (t < 1) requestAnimationFrame(step); else stop();
+      };
+      requestAnimationFrame(step);
+    };
     var turn = function (n, focus) {
       if (n === at || !pages[n]) return;
       open();
+      if (sheet) sheet();
+      if (stopGlide) stopGlide();
+      relax();
+      var was = at, old = pages[was], next = pages[n], y = paper.getBoundingClientRect().top, vh = window.innerHeight;
       at = n;
-      clearTimeout(settle);
-      pages.forEach(function (p) { p.classList.remove('off'); });
-      void paper.offsetWidth;
-      pages.forEach(function (p, i) { p.inert = i !== n; p.classList.toggle('gone', i < n); });
-      settle = setTimeout(rest, calm ? 0 : 950);
-      if (focus) pages[n].focus({ preventScroll: true });
-      if (paper.getBoundingClientRect().top < 0) paper.scrollIntoView({ block: 'start' });
+      var show = function () { pages.forEach(function (p, i) { p.inert = i !== n; p.classList.toggle('gone', i < n); }); rest(); };
+      if (calm || !window.DOMMatrix || !CSS.supports('clip-path', 'inset(1px)')) { show(); if (y < 0) paper.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+      else {
+        // The two pages lie exactly on each other. Only phones have pages of different heights: there the lower edges meet
+        // when a shorter page follows near the end, and a longer page stays cut to this one's height until the turn is over.
+        var oh = old.offsetHeight, nh, s = 0;
+        paper.classList.add('turning');
+        next.classList.remove('off');
+        nh = next.offsetHeight;
+        if (nh < oh && y < 0 && (y + oh < vh * 1.15 || vh - y > nh)) {
+          window.scrollBy({ top: nh - oh, behavior: 'instant' });
+          s = y - paper.getBoundingClientRect().top;
+        }
+        if (nh > oh) { paper.style.height = oh + 'px'; next.style.clipPath = 'inset(-20px -40px ' + (nh - oh) + 'px -20px)'; }
+        if (nh < oh) paper.style.height = nh + 'px';
+        if (n > was) {
+          bend(old, s, false, oh, glide);
+          show();
+        } else {
+          old.style.transform = s ? 'translateY(' + s + 'px)' : '';
+          pages.forEach(function (p, i) { p.inert = i !== n; });
+          bend(next, 0, true, Math.min(nh, oh), function () { old.style.transform = ''; show(); glide(); });
+        }
+      }
+      if (focus) next.focus({ preventScroll: true });
     };
     rest();
     paper.addEventListener('click', function (e) {
@@ -60,8 +185,9 @@
       var b = e.target.closest('button, a');
       if (b && b.hasAttribute('data-read')) { $$('.lyr', paper).forEach(function (l) { l.classList.add('all'); }); return; }
       if (b && b.hasAttribute('data-turn')) { turn(+b.getAttribute('data-turn'), true); return; }
-      if (b || String(window.getSelection())) return;
-      turn((at + 1) % pages.length);
+      if (folded && !b) { open(true); return; }
+      var side = e.target.closest('.edge');
+      if (side) turn(at + (side === fwd ? 1 : -1));
     });
     var sx = null, sy = 0;
     paper.addEventListener('touchstart', function (e) {
@@ -95,15 +221,15 @@
       setTimeout(end, 1600);
     };
     if (!calm && window.CSS && CSS.supports('clip-path', 'inset(1px)')) {
-      var box = pages[0].getBoundingClientRect(), fold = box.height * (window.innerWidth <= 640 ? 0.25 : 0.5);
+      var box = pages[0].getBoundingClientRect(), fold = box.height * (window.innerWidth <= 640 ? 0.25 : 0.496);
       if (box.top + fold > window.innerHeight * 0.95) {
         folded = true;
-        paper.style.setProperty('--fold', (window.innerWidth <= 640 ? 25 : 50) + '%');
+        paper.style.setProperty('--fold', (window.innerWidth <= 640 ? 25 : 49.6) + '%');
         pages[0].classList.add('half');
         paper.classList.add('fresh');
         look = function () {
           var r = pages[0].getBoundingClientRect();
-          if (r.top + r.height * (window.innerWidth <= 640 ? 0.25 : 0.5) < window.innerHeight * 0.9) open(true);
+          if (r.top + r.height * (window.innerWidth <= 640 ? 0.25 : 0.496) < window.innerHeight * 0.9) open(true);
         };
         window.addEventListener('scroll', look, { passive: true });
         paper.addEventListener('focusin', function () { open(false); });
