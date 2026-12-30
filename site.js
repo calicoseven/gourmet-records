@@ -35,24 +35,174 @@
     if (hover) box.addEventListener('mouseleave', function () { pick(0); });
   });
 
-  // Newspaper on Home: turn the page with an arrow or a click on the paper
+  // Newspaper on Home: three pages. Turn them with the arrows, a click on the paper or a swipe.
   var paper = $('#paper');
   if (paper) {
     document.documentElement.classList.add('js');
-    var pages = [$('#paper-sodapop'), $('#paper-gravity')];
+    var pages = [$('#paper-sodapop'), $('#paper-gravity'), $('#paper-cross'), $('#paper-back')], at = 0, settle;
+    var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var rest = function () { pages.forEach(function (p, i) { p.classList.toggle('off', i !== at); }); };
     var turn = function (n, focus) {
-      paper.classList.toggle('p2', n === 1);
-      pages.forEach(function (p, i) { p.inert = i !== n; });
-      if (focus) $('.top', pages[n]).focus({ preventScroll: true });
+      if (n === at || !pages[n]) return;
+      open();
+      at = n;
+      clearTimeout(settle);
+      pages.forEach(function (p) { p.classList.remove('off'); });
+      void paper.offsetWidth;
+      pages.forEach(function (p, i) { p.inert = i !== n; p.classList.toggle('gone', i < n); });
+      settle = setTimeout(rest, calm ? 0 : 950);
+      if (focus) pages[n].focus({ preventScroll: true });
       if (paper.getBoundingClientRect().top < 0) paper.scrollIntoView({ block: 'start' });
     };
+    rest();
     paper.addEventListener('click', function (e) {
+      if (e.target.closest('[data-xword]')) return;
       var b = e.target.closest('button, a');
       if (b && b.hasAttribute('data-read')) { $$('.lyr', paper).forEach(function (l) { l.classList.add('all'); }); return; }
       if (b && b.hasAttribute('data-turn')) { turn(+b.getAttribute('data-turn'), true); return; }
       if (b || String(window.getSelection())) return;
-      turn(paper.classList.contains('p2') ? 0 : 1);
+      turn((at + 1) % pages.length);
     });
+    var sx = null, sy = 0;
+    paper.addEventListener('touchstart', function (e) {
+      sx = e.touches.length === 1 && !e.target.closest('.xg') ? e.touches[0].clientX : null;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+    paper.addEventListener('touchend', function (e) {
+      if (sx === null) return;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5) turn(at + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+
+    // The paper lies folded until someone scrolls to the fold, then it opens
+    var folded = false, look;
+    var open = function (show) {
+      if (!folded) return;
+      folded = false;
+      window.removeEventListener('scroll', look);
+      var top = pages[0];
+      if (!show) { top.classList.remove('half'); paper.classList.remove('fresh'); return; }
+      var flap = top.cloneNode(true);
+      flap.removeAttribute('id');
+      flap.setAttribute('aria-hidden', 'true');
+      flap.inert = true;
+      flap.classList.remove('half');
+      flap.classList.add('flap');
+      paper.appendChild(flap);
+      var end = function () { if (!flap) return; flap.remove(); flap = null; top.classList.remove('half'); paper.classList.remove('fresh'); };
+      flap.addEventListener('animationend', end);
+      setTimeout(end, 1600);
+    };
+    if (!calm && window.CSS && CSS.supports('clip-path', 'inset(1px)')) {
+      var box = pages[0].getBoundingClientRect(), fold = box.height * (window.innerWidth <= 640 ? 0.25 : 0.5);
+      if (box.top + fold > window.innerHeight * 0.95) {
+        folded = true;
+        paper.style.setProperty('--fold', (window.innerWidth <= 640 ? 25 : 50) + '%');
+        pages[0].classList.add('half');
+        paper.classList.add('fresh');
+        look = function () {
+          var r = pages[0].getBoundingClientRect();
+          if (r.top + r.height * (window.innerWidth <= 640 ? 0.25 : 0.5) < window.innerHeight * 0.9) open(true);
+        };
+        window.addEventListener('scroll', look, { passive: true });
+        paper.addEventListener('focusin', function () { open(false); });
+        window.addEventListener('beforeprint', function () { open(false); });
+      }
+    }
+
+    // Crossword
+    var xw = $('[data-xword]', paper);
+    if (xw) {
+      var cells = $$('input', xw), map = {}, dir = 0, cur = null, grid = $('.xg', xw), say = $('.xs', xw), now = $('.now p', xw);
+      var clues = $$('[data-word]', xw), KEY = 'gourmet-crossword-1';
+      cells.forEach(function (c) { map[c.dataset.x + ',' + c.dataset.y] = c; c.ans = atob(c.dataset.a).charAt(0); });
+      var near = function (c, d, s) { return map[(+c.dataset.x + (d ? 0 : s)) + ',' + (+c.dataset.y + (d ? s : 0))]; };
+      var word = function (c, d) { var a = c, o = []; while (near(a, d, -1)) a = near(a, d, -1); while (a) { o.push(a); a = near(a, d, 1); } return o; };
+      var numb = function (c) { return c.parentNode.textContent.trim(); };
+      var clue = function (c) { var k = numb(word(c, dir)[0]) + ',' + dir; return clues.filter(function (b) { return b.getAttribute('data-word') === k; })[0]; };
+      var words = clues.map(function (b) {
+        var p = b.getAttribute('data-word').split(',');
+        return { b: b, d: +p[1], w: word(cells.filter(function (i) { return numb(i) === p[0]; })[0], +p[1]) };
+      });
+      var light = function (c) {
+        cur = c;
+        var w = word(c, dir), b = clue(c);
+        cells.forEach(function (i) { i.classList.toggle('in', w.indexOf(i) > -1); });
+        clues.forEach(function (i) { i.classList.toggle('on', i === b); });
+        now.firstChild.textContent = $('b', b).textContent + (dir ? ' Down' : ' Across');
+        now.lastChild.textContent = $('span', b).textContent;
+      };
+      var keep = function () { try { localStorage.setItem(KEY, cells.map(function (c) { return c.value || '.'; }).join('')); } catch (e) {} };
+      var done = function (quiet) {
+        words.forEach(function (o) { o.b.classList.toggle('ok', o.w.every(function (c) { return c.value; })); });
+        var ok = cells.every(function (c) { return c.value === c.ans; });
+        grid.classList.toggle('done', ok);
+        if (ok) say.textContent = 'Solved. Compliments to the chef.';
+        else if (!quiet && cells.every(function (c) { return c.value; })) say.textContent = 'So close. Something in there isn’t right.';
+        if (!quiet) keep();
+        return ok;
+      };
+      // on to the next empty square of this word, or to the next clue that still has one
+      var step = function (s, empty) {
+        var i = cur ? clues.indexOf(clue(cur)) : s > 0 ? -1 : 0, n = 0, o;
+        do { i = (i + s + words.length) % words.length; o = words[i]; n++; } while (empty && n < words.length && o.w.every(function (c) { return c.value; }));
+        dir = o.d;
+        var t = o.w.filter(function (c) { return !c.value; })[0] || o.w[0];
+        t.focus({ preventScroll: true }); light(t);
+      };
+      cells.forEach(function (c) {
+        c.addEventListener('focus', function () { light(c); });
+        c.addEventListener('mousedown', function (e) { if (document.activeElement === c) { e.preventDefault(); dir = 1 - dir; light(c); } });
+        c.addEventListener('input', function (e) {
+          var v = c.value.replace(/[^a-z]/gi, ''), old = c.last || '';
+          if (v.length > 1 && old) v = v.charAt(0).toUpperCase() === old ? v.slice(1) : v;
+          c.value = c.last = v.charAt(0).toUpperCase();
+          c.classList.remove('no');
+          say.textContent = '';
+          if (done() || !c.value) return;
+          var w = word(c, dir), i = w.indexOf(c), t = w.slice(i + 1).filter(function (x) { return !x.value; })[0] || (old ? w[i + 1] : null);
+          if (t) t.focus({ preventScroll: true }); else if (w.every(function (x) { return x.value; })) step(1, true);
+        });
+        c.addEventListener('keydown', function (e) {
+          var k = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 1], ArrowUp: [1, -1] }[e.key], t;
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          if (k) {
+            e.preventDefault();
+            if (dir !== k[0]) { dir = k[0]; light(c); return; }
+            t = c; do { t = map[(+t.dataset.x + (k[0] ? 0 : k[1])) + ',' + (+t.dataset.y + (k[0] ? k[1] : 0))] || (function (x, y) { while (x >= 0 && y >= 0 && x < 15 && y < 15) { x += k[0] ? 0 : k[1]; y += k[0] ? k[1] : 0; if (map[x + ',' + y]) return map[x + ',' + y]; } })(+t.dataset.x, +t.dataset.y); } while (0);
+            if (t) t.focus({ preventScroll: true });
+          } else if (e.key === 'Backspace' && !c.value) { t = near(c, dir, -1); if (t) { e.preventDefault(); t.value = t.last = ''; t.focus({ preventScroll: true }); done(); } }
+          else if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+          else if (e.key === ' ') { e.preventDefault(); dir = 1 - dir; light(c); }
+        });
+      });
+      clues.forEach(function (b, i) { b.addEventListener('click', function () {
+        var o = words[i]; dir = o.d; var t = o.w.filter(function (c) { return !c.value; })[0] || o.w[0]; t.focus({ preventScroll: window.innerWidth > 640 }); light(t);
+      }); });
+      $$('[data-step]', xw).forEach(function (b) {
+        b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        b.addEventListener('click', function () { step(+b.getAttribute('data-step')); });
+      });
+      $('[data-check]', xw).addEventListener('click', function () {
+        if (done()) return;
+        var bad = 0, left = 0;
+        cells.forEach(function (c) { var no = c.value && c.value !== c.ans; c.classList.toggle('no', !!no); if (no) bad++; if (!c.value) left++; });
+        say.textContent = bad ? (bad === 1 ? 'One letter is off.' : bad + ' letters are off.') : left === cells.length ? 'Fill in a few letters first.' : 'All good so far.';
+      });
+      $('[data-hint]', xw).addEventListener('click', function () {
+        if (!cur) { say.textContent = 'Pick a square first.'; return; }
+        word(cur, dir).forEach(function (c) { c.value = c.last = c.ans; c.classList.remove('no'); });
+        say.textContent = '';
+        done();
+      });
+      $('[data-clear]', xw).addEventListener('click', function () {
+        cells.forEach(function (c) { c.value = c.last = ''; c.classList.remove('no'); });
+        say.textContent = '';
+        done();
+      });
+      try { var was = localStorage.getItem(KEY); if (was && was.length === cells.length) { cells.forEach(function (c, i) { if (was[i] !== '.') c.value = c.last = was[i]; }); done(true); } } catch (e) {}
+    }
   }
 
   // More ways to listen
