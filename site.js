@@ -43,9 +43,9 @@
     var pages = [$('#paper-sodapop'), $('#paper-gravity'), $('#paper-cross'), $('#paper-back')], at = 0;
     var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The sides of the paper turn it; everything between is for reading and for links
-    var back = $('.edge.bk', paper), fwd = $('.edge.fwd', paper), NAMES = ['One', 'Two', 'Three', 'Four'];
+    var back = $('.edge.bk', paper), fwd = $('.edge.fwd', paper);
     var sides = function () {
-      [[back, at - 1], [fwd, at + 1]].forEach(function (e) { e[0].hidden = !pages[e[1]]; if (pages[e[1]]) $('b', e[0]).textContent = 'Page ' + NAMES[e[1]]; });
+      [[back, at - 1], [fwd, at + 1]].forEach(function (e) { e[0].hidden = !pages[e[1]]; });
     };
     var rest = function () { sides(); pages.forEach(function (p, i) { p.classList.toggle('off', i !== at); }); };
     // One sheet of paper, cut into narrow strips that bend one after another: the outer, lower corner lifts first and
@@ -230,7 +230,7 @@
       flap.classList.add('flap');
       if (phone) {
         // someone who scrolls fast should not wait for it
-        var time = all[next] + top.getBoundingClientRect().top < window.innerHeight * 0.4 ? 1200 : 2000;
+        var time = all[next] + top.getBoundingClientRect().top < window.innerHeight * 0.4 ? 900 : 1300;
         flap.style.setProperty('--time', time + 'ms');
         flap.style.setProperty('--to', (last ? top.offsetHeight + 60 : Math.round(all[next + 1])) + 'px');
       }
