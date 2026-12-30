@@ -129,31 +129,36 @@
   }
 })();
 
-// Merch: color, side and size
+// Merch: color, side, size, zoom and the bag
 (function () {
-  var SELL = true;
+  var SELL = true, src = document.getElementById('wares');
+  if (!src) return;
+  var WARES = JSON.parse(src.textContent), MOST = 10;
+  function ware(n) { return WARES.find(function (w) { return w.n === n; }); }
+  function cost(w, z) { return w.p + (z === 3 ? 2 : 0); } // XXL costs two dollars more
+  function press(list, b) { list.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }
   document.querySelectorAll('[data-guide]').forEach(function (b) { b.addEventListener('click', function () { document.getElementById('guide-' + b.getAttribute('data-guide')).showModal(); }); });
-  document.querySelectorAll('.sizes-pop').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
-  // The bag: kept in this browser tab only. Names, prices and ids are always read from the page.
-  var opener = document.querySelector('.bag-open'), pop = document.querySelector('.bag-pop'), bag = [], MOST = 10;
-  function ware(n) { return Array.prototype.find.call(document.querySelectorAll('[data-ware]'), function (w) { return w.getAttribute('data-ware') === n; }); }
-  function id(x) { return ((ware(x.n).getAttribute('data-ids').split('|')[x.c] || '').split(' '))[x.z]; }
-  try { bag = JSON.parse(sessionStorage.getItem('bag') || '[]').filter(function (x) { return ware(x.n) && id(x) && x.q > 0 && x.q <= MOST; }); } catch (e) { bag = []; }
+  document.querySelectorAll('.sizes-pop, .zoom').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
+
+  // The bag is kept in this browser tab only. Names, prices and ids are always read from the page.
+  var opener = document.querySelector('.bag-open'), pop = document.querySelector('.bag-pop'), bag = [];
+  function id(x) { var w = ware(x.n); return w && w.c[x.c] && w.c[x.c].ids[x.z]; }
+  function load() { try { bag = JSON.parse(sessionStorage.getItem('bag') || '[]').filter(function (x) { return id(x) && x.q > 0 && x.q <= MOST; }); } catch (e) { bag = []; } }
   function el(tag, text, cls) { var e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
   function draw() {
     if (!opener) return;
     try { sessionStorage.setItem('bag', JSON.stringify(bag)); } catch (e) {}
     var n = 0, sum = 0, ul = pop.querySelector('ul'); ul.textContent = '';
     bag.forEach(function (x) {
-      var w = ware(x.n), c = w.querySelectorAll('[data-color]')[x.c] || w.querySelector('.only'), z = w.querySelectorAll('[data-size]')[x.z].textContent;
-      var cost = +w.querySelector('[data-price]').getAttribute('data-price') + (x.z === 3 ? 2 : 0), what = x.n + ', ' + c.textContent + ', ' + z;
-      n += x.q; sum += cost * x.q;
-      var li = el('li'), im = el('img'), q = el('div', '', 'qty'), less = el('button', '−'), more = el('button', '+');
-      im.src = w.querySelectorAll('.front img')[x.c].src; im.alt = '';
+      var w = ware(x.n), c = w.c[x.c], z = w.z[x.z], each = cost(w, x.z), what = x.n + ', ' + c.n + ', ' + z;
+      n += x.q; sum += each * x.q;
+      var li = el('li'), im = el('img'), q = el('div', '', 'qty'), less = el('button', '\u2212'), more = el('button', '+');
+      im.src = c.i; im.alt = '';
       less.type = more.type = 'button'; less.setAttribute('aria-label', 'One less: ' + what); more.setAttribute('aria-label', 'One more: ' + what); more.disabled = x.q >= MOST;
-      function step(by) { x.q += by; if (x.q < 1) bag.splice(bag.indexOf(x), 1); var at = bag.indexOf(x); draw(); if (!bag.length) { pop.close(); return; } var b = pop.querySelectorAll('li')[Math.max(0, at)].querySelectorAll('.qty button')[by > 0 ? 1 : 0]; if (!b.disabled) b.focus(); }
+      function step(by) { x.q += by; var at = bag.indexOf(x); if (x.q < 1) bag.splice(at, 1); draw(); if (!bag.length) { pop.close(); return; } var b = pop.querySelectorAll('li')[Math.min(at, bag.length - 1)].querySelectorAll('.qty button')[by > 0 ? 1 : 0]; if (!b.disabled) b.focus(); }
       less.addEventListener('click', function () { step(-1); }); more.addEventListener('click', function () { step(1); });
-      var small = el('small', c.textContent + ', ' + z); small.append(el('span', ', '), el('i', '$' + cost)); q.append(less, el('span', String(x.q)), more); li.append(im, el('b', x.n), q, small); ul.append(li);
+      var small = el('small', c.n + ', ' + z); small.append(el('span', ', '), el('i', '$' + each));
+      q.append(less, el('span', String(x.q)), more); li.append(im, el('b', x.n), q, small); ul.append(li);
     });
     opener.hidden = !n; opener.querySelector('span').textContent = n; opener.setAttribute('aria-label', 'Open your bag, ' + n + (n === 1 ? ' piece' : ' pieces'));
     pop.querySelector('[data-sum]').textContent = '$' + sum;
@@ -168,31 +173,55 @@
     pop.querySelector('[data-pay]').addEventListener('click', function () {
       location.href = 'https://gourmet-records-shop.fourthwall.com/cart/checkout?products=' + bag.map(function (x) { return id(x) + ':' + x.q; }).join(',') + '&currency=USD';
     });
-    draw();
+    load(); draw();
+    // Coming back with the browser's Back button shows the bag as it is now
+    addEventListener('pageshow', function (e) { if (e.persisted) { load(); draw(); } });
   }
+
   document.querySelectorAll('[data-ware]').forEach(function (w) {
     var all = function (s) { return Array.prototype.slice.call(w.querySelectorAll(s)); };
-    var size = '', label = w.querySelector('[data-buy]'), note = w.querySelector('.note');
-    // XXL costs two dollars more
-    var price = w.querySelector('[data-price]');
-    function cost(n) { price.textContent = '$' + (+price.getAttribute('data-price') + (n === 3 ? 2 : 0)); }
-    function press(list, b) { list.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }
-    function show(key, n) { all('img[data-' + key + ']').forEach(function (i) { i.hidden = i.getAttribute('data-' + key) !== n; }); }
-    all('[data-color]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); show('c', b.getAttribute('data-color'));
-      note.textContent = ''; }); });
-    // Hover shows the back with a mouse; a tap or the keyboard turns it over and back again
-    var f = w.querySelector('.flip'), touch = false;
-    function turn(on) { f.classList.toggle('over', on); f.setAttribute('aria-pressed', String(on)); }
-    f.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') turn(true); });
-    f.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') turn(false); });
-    f.addEventListener('pointerdown', function (e) { touch = e.pointerType !== 'mouse'; });
-    f.addEventListener('click', function (e) { if (touch || e.detail === 0) turn(!f.classList.contains('over')); });
-    all('[data-size]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); size = b.getAttribute('data-size'); label.textContent = SELL ? 'Add to bag' : 'Coming soon'; cost(i); note.textContent = ''; }); });
+    var me = ware(w.getAttribute('data-ware')), color = 0, side = 0, size = -1;
+    var label = w.querySelector('[data-buy]'), note = w.querySelector('.note'), price = w.querySelector('[data-price]');
+    function slug(c) { return me.c[c].n.toLowerCase().replace(/ /g, '-'); }
+    function show() {
+      all('img[data-c]').forEach(function (i) { i.hidden = +i.getAttribute('data-c') !== color || (i.hasAttribute('data-s') && +i.getAttribute('data-s') !== side); });
+      all('.hold a, h2 a').forEach(function (a) { a.hash = color ? slug(color) : ''; });
+    }
+    var colors = all('[data-color]');
+    colors.forEach(function (b, i) { b.addEventListener('click', function () { press(colors, b); color = i; show(); note.textContent = ''; }); });
+    all('[data-size]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); size = i; label.textContent = SELL ? 'Add to bag' : 'Coming soon'; price.textContent = '$' + cost(me, i); note.textContent = ''; }); });
     w.querySelector('.buy').addEventListener('click', function () {
       if (!SELL) { note.textContent = 'Not on sale yet. Please check back soon.'; return; }
-      if (!size) { note.textContent = 'Please choose a size first.'; return; }
-      var on = function (k) { return Math.max(0, all('[' + k + ']').findIndex(function (b) { return b.getAttribute('aria-pressed') === 'true'; })); };
-      add(w.getAttribute('data-ware'), on('data-color'), on('data-size'));
+      if (size < 0) { note.textContent = 'Please choose a size first.'; return; }
+      add(me.n, color, size);
     });
+
+    // On the merch page: a mouse over the picture shows the back; on a phone the small arrow does
+    var f = w.querySelector('.flip'), t = w.querySelector('.turn-over');
+    if (f) {
+      f.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') f.classList.add('over'); });
+      f.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') f.classList.remove('over'); });
+      t.addEventListener('click', function () { t.setAttribute('aria-pressed', String(f.classList.toggle('over'))); });
+      return;
+    }
+
+    // On a piece's own page: front and back, and a close look
+    var at = me.c.findIndex(function (c, i) { return i && location.hash === '#' + slug(i); });
+    if (at > 0) { press(colors, colors[at]); color = at; show(); }
+    all('[data-side]').forEach(function (b, i, l) { b.addEventListener('click', function () { press(l, b); side = i; show(); }); });
+    var look = w.querySelector('.look'), zoom = document.querySelector('.zoom'), pan = zoom.querySelector('.pan'), big = pan.querySelector('img');
+    function to(x, y) { pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) * x; pan.scrollTop = (pan.scrollHeight - pan.clientHeight) * y; }
+    look.addEventListener('click', function (e) {
+      var now = all('.look > img').find(function (i) { return !i.hidden; }), r = now.getBoundingClientRect();
+      big.width = now.getAttribute('width'); big.height = now.getAttribute('height'); big.src = now.src; big.alt = now.alt;
+      zoom.showModal();
+      // Start where the picture was pressed; a phone or the keyboard starts on the print
+      var W = big.offsetWidth, H = big.offsetHeight, m = e.detail && e.pointerType === 'mouse';
+      if (m) to(e.clientX / innerWidth, e.clientY / innerHeight);
+      else { var x = .5, y = .42; if (e.detail) { x = (e.clientX - r.left) / r.width; y = (e.clientY - r.top) / r.height; } pan.scrollLeft = W * x - pan.clientWidth / 2; pan.scrollTop = H * y - pan.clientHeight / 2; }
+      pan.focus({ preventScroll: true });
+    });
+    pan.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') to(e.clientX / innerWidth, e.clientY / innerHeight); });
+    big.addEventListener('click', function (e) { if (e.pointerType === 'mouse') zoom.close(); });
   });
 })();
