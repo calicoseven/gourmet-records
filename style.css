@@ -102,6 +102,23 @@ a:focus-visible,button:focus-visible{outline:3px solid #1d1712;outline-offset:4p
 @media (prefers-reduced-motion:reduce){.turn,.hear{transition:none}.np.flap,.xg.done::after,.edge .fist{animation:none!important}}
 
 
+.rh{display:flex;flex-direction:column;gap:8px;font-family:'Goudy Bookletter 1911',serif}.rh p{margin:0}
+.rt{margin:0;font-weight:400;font-size:clamp(34px,4.5vw,54px);line-height:1.05}.ra{font-size:28px;line-height:1.25}.rh .rd{display:block;background:none;font-size:21px;line-height:1.35}
+@media (max-width:760px){.rh{gap:4px}.rt{font-size:min(10.4vw,42px)}.ra{font-size:23px}.rh .rd{display:block;background:none;font-size:19px}}
+.rel{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:28px clamp(32px,5.6vw,72px)}
+.cred{align-self:start;display:flex;flex-direction:column;gap:20px;font-family:'Goudy Bookletter 1911',serif;font-size:22px;line-height:1.35}
+.cred p{margin:0 0 5px;padding-left:1.1em;text-indent:-1.1em;text-wrap:pretty}
+.vids{grid-area:3/1/4/3;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:36px 32px;width:100%;margin:clamp(20px,3vw,40px) auto 0}
+.vids:has(>:only-child){max-width:860px}
+.vid{display:block;text-decoration:none}.vid .by{margin-top:12px;font-size:30px;line-height:1.2}
+.cov{grid-area:1/1}.inf{grid-area:1/2/3/3}.cred{grid-area:2/1}
+@media (max-width:760px){.rel{grid-template-columns:minmax(0,1fr);grid-template-rows:none;row-gap:36px}.cov,.inf,.cred,.vids{grid-area:auto}}
+.rel.one{row-gap:clamp(36px,4.4vw,60px)}
+.one .inf{grid-area:1/2;align-self:center}
+.one .cred{grid-area:auto/1/auto/3;width:100%;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px 32px}
+.one:has(.vids) .cred{max-width:860px;margin:0 auto}
+.one .vids{grid-area:auto/1/auto/3;margin-top:0}
+@media (max-width:760px){.one .cred{grid-template-columns:minmax(0,1fr)}.one .inf,.one .cred,.one .vids{grid-area:auto}}
 img{height:auto}
 [hidden]{display:none!important}
 body>div{min-height:100vh;min-height:100dvh;box-sizing:border-box}
