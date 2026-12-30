@@ -201,38 +201,68 @@
       if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5) turn(at + (dx < 0 ? 1 : -1));
     }, { passive: true });
 
-    // The paper lies folded until someone scrolls to the fold, then it opens
-    var folded = false, look;
+    // The paper lies folded until someone scrolls to a fold, then the next part drops open. One fold on a computer.
+    // On phones the folds are the creases between the sections, and they open one after the other, each when its
+    // crease has risen a fifth of the way up the screen (Alexander, 2026-12-30).
+    var phone = window.innerWidth <= 640, top = pages[0], folded = false, next = 0, flap = null, lip = null, land = null, look, place;
+    var creases = function () {
+      var y = top.getBoundingClientRect().top;
+      return phone ? $$('.crease', top).map(function (c) { return c.getBoundingClientRect().top - y; }) : [top.offsetHeight * 0.496];
+    };
     var open = function (show) {
       if (!folded) return;
-      folded = false;
-      window.removeEventListener('scroll', look);
-      var top = pages[0];
-      if (!show) { top.classList.remove('half'); paper.classList.remove('fresh'); return; }
-      var flap = top.cloneNode(true);
+      if (land) land();
+      if (!folded) return;
+      if (!show) {
+        folded = false;
+        window.removeEventListener('scroll', look);
+        window.removeEventListener('resize', place);
+        top.classList.remove('half'); paper.classList.remove('fresh');
+        if (lip) lip.remove();
+        return;
+      }
+      var all = creases(), last = next >= all.length - 1, guard;
+      flap = top.cloneNode(true);
       flap.removeAttribute('id');
       flap.setAttribute('aria-hidden', 'true');
       flap.inert = true;
       flap.classList.remove('half');
       flap.classList.add('flap');
+      if (phone) {
+        // someone who scrolls fast should not wait for it
+        var time = all[next] + top.getBoundingClientRect().top < window.innerHeight * 0.4 ? 1200 : 2000;
+        flap.style.setProperty('--time', time + 'ms');
+        flap.style.setProperty('--to', (last ? top.offsetHeight + 60 : Math.round(all[next + 1])) + 'px');
+      }
+      paper.classList.add('dropping');
       paper.appendChild(flap);
-      var end = function () { if (!flap) return; flap.remove(); flap = null; top.classList.remove('half'); paper.classList.remove('fresh'); };
-      flap.addEventListener('animationend', end);
-      setTimeout(end, 1600);
+      land = function () {
+        clearTimeout(guard);
+        flap.remove(); flap = land = null; next++;
+        paper.classList.remove('dropping');
+        if (last) open(false); else { place(); look(); }
+      };
+      flap.addEventListener('animationend', function (e) { if (e.target === flap && !e.pseudoElement && land) land(); });
+      guard = setTimeout(land, phone ? time + 500 : 1600);
+    };
+    place = function () { if (!flap) paper.style.setProperty('--fold', Math.round(creases()[next]) + 'px'); };
+    look = function () {
+      if (folded && !flap && top.getBoundingClientRect().top + creases()[next] < window.innerHeight * (phone ? 0.8 : 0.9)) open(true);
     };
     if (!calm && window.CSS && CSS.supports('clip-path', 'inset(1px)')) {
-      var box = pages[0].getBoundingClientRect(), fold = box.height * (window.innerWidth <= 640 ? 0.25 : 0.496);
-      if (box.top + fold > window.innerHeight * 0.95) {
+      var above = top.getBoundingClientRect().top, folds = creases();
+      while (next < folds.length && above + folds[next] <= window.innerHeight * 0.95) next++;
+      if (next < folds.length) {
         folded = true;
-        paper.style.setProperty('--fold', (window.innerWidth <= 640 ? 25 : 49.6) + '%');
-        pages[0].classList.add('half');
+        place();
+        top.classList.add('half');
         paper.classList.add('fresh');
-        look = function () {
-          var r = pages[0].getBoundingClientRect();
-          if (r.top + r.height * (window.innerWidth <= 640 ? 0.25 : 0.496) < window.innerHeight * 0.9) open(true);
-        };
+        if (phone) { lip = document.createElement('div'); lip.className = 'lip'; paper.appendChild(lip); }
         window.addEventListener('scroll', look, { passive: true });
-        paper.addEventListener('focusin', function () { open(false); });
+        window.addEventListener('resize', place);
+        window.addEventListener('load', place);
+        if (document.fonts) document.fonts.ready.then(place);
+        paper.addEventListener('focusin', function (e) { if (e.target !== top) open(false); });
         window.addEventListener('beforeprint', function () { open(false); });
       }
     }
